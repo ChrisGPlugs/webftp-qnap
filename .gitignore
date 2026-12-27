@@ -1,0 +1,9 @@
+# built files
+qpkg/build/
+qpkg/shared/webftp-x86
+qpkg/shared/webftp-x86_64
+/webftp
+
+# run-time data: saved sites, keys, queue
+/data/
+*.log

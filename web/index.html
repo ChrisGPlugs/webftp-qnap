@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebFTP</title>
+<style>
+:root{--ink:#1b2631;--soft:#5b6b7a;--bg:#e9edf1;--panel:#fff;--head:#f5f7f9;--line:#d3dae1;--accent:#00677f;--on:#fff;--sel:#d9edf2;--hover:#f1f5f7;--bad:#b3261e;--good:#1e7a46;--warn:#8a5a00;--folder:#d39a2c;--shade:rgba(20,30,40,.45);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ink:#dfe6ec;--soft:#94a3b1;--bg:#12181e;--panel:#1a222a;--head:#202a33;--line:#33404c;--accent:#5cc0d6;--on:#0c1a20;--sel:#1f4350;--hover:#222d37;--bad:#ff8a80;--good:#7bd3a0;--warn:#e8b75a;--folder:#dba844;--shade:rgba(0,0,0,.6);color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:13px/1.4 system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button.danger{color:var(--bad)}
+button.plain{border:0;background:none;padding:2px 6px;color:var(--accent)}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 7px;min-width:0}
+input[type=checkbox]{accent-color:var(--accent);margin:0;width:15px;height:15px;vertical-align:middle}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+svg.i{width:16px;height:16px;flex:none}
+#app{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px;padding:6px}
+.bar{display:flex;gap:6px;align-items:center}
+.bar .host{flex:2 1 120px}.bar .user,.bar .pass{flex:1 1 90px}.bar .port{width:58px}
+.gap{flex:1}
+#log{height:62px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font:11.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
+#log .e{color:var(--bad)}#log .w{color:var(--warn)}#log .c{color:var(--accent)}
+#panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-height:0}
+.pane,#queue{background:var(--panel);border:1px solid var(--line);border-radius:5px;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.pane.over{outline:2px dashed var(--accent);outline-offset:-4px}
+.head{display:flex;gap:5px;align-items:center;padding:5px;background:var(--head);border-bottom:1px solid var(--line)}
+.head b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:12em;padding:0 3px}
+.head input{flex:1}
+.list{flex:1;overflow:auto;min-height:0;position:relative}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{position:sticky;top:0;background:var(--head);text-align:left;font-weight:600;color:var(--soft);z-index:1;box-shadow:inset 0 -1px var(--line);padding:0}
+th button{border:0;background:none;width:100%;text-align:inherit;padding:4px 6px;font-weight:600;border-radius:0}
+td{padding:2px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:25px}
+.num,.num button{text-align:right;font-variant-numeric:tabular-nums}
+.files tr{cursor:default}
+.files tbody tr:hover{background:var(--hover)}
+.files tbody tr.sel{background:var(--sel)}
+.files .ck{width:30px;padding-left:9px}.files .sz{width:82px}.files .dt{width:126px}
+.name{display:flex;gap:6px;align-items:center;min-width:0}
+.name span,.name button{overflow:hidden;text-overflow:ellipsis}
+.name button{border:0;background:none;padding:0;text-align:left;color:inherit;border-radius:2px}
+.name button:hover{text-decoration:underline}
+.empty{padding:26px 18px;color:var(--soft);text-align:center}
+.foot{display:flex;gap:5px;align-items:center;padding:5px;border-top:1px solid var(--line);background:var(--head)}
+.foot .st{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+#queue{height:158px}
+.tabs button{border-color:transparent;background:none}
+.tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);font-weight:600}
+#queue .st{width:34%}#queue .sz{width:84px}#queue .x{width:40px}#queue .di{width:30px}
+progress{width:100%;height:7px;accent-color:var(--accent);display:block}
+.where{color:var(--soft);margin-left:8px;font-size:.92em}
+.err{color:var(--bad)}.ok{color:var(--good)}
+#mtabs{display:none}
+dialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;width:min(460px,calc(100vw - 20px));max-height:calc(100dvh - 20px)}
+dialog.wide{width:min(720px,calc(100vw - 20px))}
+dialog::backdrop{background:var(--shade)}
+dialog form{padding:16px;display:grid;gap:11px}
+dialog h2{margin:0;font-size:16px}
+dialog p{margin:0;overflow-wrap:anywhere}
+dialog label{display:grid;gap:3px;color:var(--soft)}
+dialog label input,dialog label select,dialog label textarea{color:var(--ink)}
+dialog label.chk{display:flex;gap:7px;align-items:center;color:var(--ink)}
+.btns{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fp{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:8px;border-radius:4px;overflow-wrap:anywhere}
+.sites{display:grid;grid-template-columns:190px 1fr;gap:14px}
+.sites ul{list-style:none;margin:0;padding:0;overflow:auto;max-height:330px;border:1px solid var(--line);border-radius:4px;min-height:80px}
+.sites li button{width:100%;text-align:left;border:0;border-radius:0;overflow:hidden;text-overflow:ellipsis}
+.sites li button[aria-current=true]{background:var(--sel);font-weight:600}
+.sites .f{display:grid;gap:8px;align-content:start}
+#login{height:100%;display:grid;place-items:center;padding:14px}
+#login form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:22px;width:min(340px,100%);display:grid;gap:12px}
+#login h1{margin:0;font-size:20px}#login p{margin:0;color:var(--soft)}
+#login label{display:grid;gap:3px}#login input{padding:7px 9px}#login button.main{padding:8px}
+#menu{position:fixed;z-index:9;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 22px rgba(0,0,0,.25);padding:4px;min-width:160px}
+#menu button{display:block;width:100%;text-align:left;border:0;padding:6px 10px}
+#menu button:hover{background:var(--hover)}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:6px;max-width:min(560px,calc(100vw - 24px));z-index:20;overflow-wrap:anywhere}
+.busy .list{opacity:.5}
+@media(max-width:760px){
+ body{font-size:14px}
+ #app{grid-template-rows:auto auto minmax(0,1fr)}
+ #log{display:none}
+ body.showlog #log{display:block;height:auto;grid-row:3}
+ #quick{flex-wrap:wrap}
+ #quick .q{display:none}
+ body.quick #quick .q{display:block;flex:1 1 40%}
+ #mtabs{display:flex;gap:4px}#mtabs button{flex:1;padding:8px 4px}
+ #mtabs button[aria-selected=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+ #panes{grid-template-columns:minmax(0,1fr)}
+ #queue .sz{display:none}
+ .pane,#queue{display:none}
+ body[data-m=local] #local,body[data-m=remote] #remote{display:flex}
+ body[data-m=queue] #panes,body[data-m=log] #panes{display:none}
+ body[data-m=queue] #queue{display:flex;height:auto}
+ .files .dt{display:none}td{height:38px}
+ button{padding:7px 10px}input,select{padding:7px}
+ .foot{flex-wrap:wrap}.foot .st{flex-basis:100%}
+ .tabs{flex-wrap:wrap}
+ .sites,.two{grid-template-columns:1fr}.sites ul{max-height:130px}
+}
+</style>
+</head>
+<body data-m="local">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="dir" viewBox="0 0 16 16"><path fill="var(--folder)" d="M1 3.5A1.5 1.5 0 0 1 2.5 2h3.4l1.6 2h6A1.5 1.5 0 0 1 15 5.500v7A1.500 1.500 0 0 1 13.500 14h-11A1.500 1.500 0 0 1 1 12.500z"/></symbol>
+<symbol id="file" viewBox="0 0 16 16"><path fill="none" stroke="var(--soft)" d="M3.500 1.500h6l3 3v10h-9zM9.500 1.500v3h3"/></symbol>
+<symbol id="up" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.800" d="M8 14V3M3.500 7.500 8 3l4.500 4.500"/></symbol>
+<symbol id="down" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.800" d="M8 2v11M3.500 8.500 8 13l4.500-4.500"/></symbol>
+<symbol id="ref" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.600" d="M13 8a5 5 0 1 1-1.500-3.600M12 1.500v3.200H8.800"/></symbol>
+<symbol id="new" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.500" d="M1.500 12.500v-9h4l1.500 2h7.500v7zM8 7v4M6 9h4"/></symbol>
+</svg>
+
+<div id="login" hidden><form>
+ <h1>WebFTP</h1>
+ <p id="lhint">Sign in with your NAS administrator account.</p>
+ <label id="luser">User name<input name="user" autocomplete="username" autocapitalize="none"></label>
+ <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+ <label id="lcode" hidden>Security code<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+ <p class="err" id="lerr" role="alert" hidden></p>
+ <button class="main">Sign in</button>
+ <button type="button" class="plain" id="lswitch" hidden>Use the app password instead</button>
+</form></div>
+
+<div id="app" hidden>
+ <form class="bar" id="quick" autocomplete="off">
+  <button type="button" id="bsites" class="main">Sites</button>
+  <button type="button" id="bquick" hidden>Quick connect</button>
+  <select name="protocol" class="q" aria-label="Protocol"><option value="auto">FTP (TLS if offered)</option><option value="ftpes">FTPS explicit</option><option value="ftps">FTPS implicit</option><option value="sftp">SFTP</option><option value="ftp">FTP, no encryption</option></select>
+  <input name="host" class="host q" placeholder="Server" aria-label="Server" autocapitalize="none" spellcheck="false">
+  <input name="user" class="user q" placeholder="User" aria-label="User" autocapitalize="none" spellcheck="false">
+  <input name="password" class="pass q" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password">
+  <input name="port" class="port q" placeholder="Port" aria-label="Port" inputmode="numeric">
+  <button class="q" id="bconn">Connect</button>
+  <button type="button" id="bdisc" disabled>Disconnect</button>
+  <span class="gap"></span>
+  <button type="button" id="bset">Settings</button>
+ </form>
+ <div id="mtabs" role="tablist"><button role="tab" data-m="local">NAS</button><button role="tab" data-m="remote">Server</button><button role="tab" data-m="queue">Queue</button><button role="tab" data-m="log">Log</button></div>
+ <div id="log" role="log" aria-label="Message log" tabindex="0"></div>
+ <div id="panes"></div>
+ <section id="queue" aria-label="Transfers">
+  <div class="head tabs">
+   <button data-t="queued" aria-selected="true">Queue</button><button data-t="failed" aria-selected="false">Failed</button><button data-t="done" aria-selected="false">Finished</button>
+   <span class="gap"></span><span id="speed" class="num"></span>
+   <button id="qpause">Pause</button><button id="qretry" hidden>Retry all</button><button id="qclear">Clear</button>
+  </div>
+  <div class="list"><table><tbody id="qrows"></tbody></table><div class="empty" id="qempty"></div></div>
+ </section>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="menu" hidden></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a==='class')e.className=v;else if(a.startsWith('on'))e.addEventListener(a.slice(2),v);else if(v===true)e.setAttribute(a,'');else if(v!==false&&v!=null)e.setAttribute(a,v)}e.append(...k.filter(x=>x!=null));return e};
+const icon=n=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#'+n);s.append(u);return s};
+const mem={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
+const size=n=>{if(n<0)return'';if(n<1024)return n+' B';const u=['KB','MB','GB','TB'];let i=-1;do{n/=1024;i++}while(n>=1024&&i<3);return n.toFixed(n<10?1:0)+' '+u[i]};
+const when=t=>{if(!t)return'';const d=new Date(t*1000),p=x=>String(x).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const join=(a,b)=>(a==='/'?'':a)+'/'+b;
+const parent=p=>p.replace(/\/[^/]*$/,'')||'/';
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,6000)}
+
+async function api(name,body={}){
+ let r;try{r=await fetch('api/'+name,{method:'POST',headers:{'Content-Type':'application/json','X-WebFTP':'1'},body:JSON.stringify(body)})}
+ catch{throw Error('The NAS is not answering. Check that WebFTP is running.')}
+ let j={};try{j=await r.json()}catch{}
+ if(r.status===401){showLogin(j.appPassword)}
+ if(!r.ok){const e=Error(j.error||'Something went wrong ('+r.status+')');e.untrusted=j.untrusted;e.status=r.status;throw e}
+ return j}
+
+/* ---- dialogs ---- */
+function dialog(title,body,buttons,wide){return new Promise(done=>{
+ const d=$('#dlg');d.className=wide?'wide':'';let res=null;
+ const f=el('form',{method:'dialog'},el('h2',{},title),...body,el('div',{class:'btns'},...buttons.map(b=>el('button',{type:b.submit?'submit':'button',class:b.cls||'',onclick:b.submit?null:()=>{res=b.value??null;d.close()}},b.text))));
+ f.addEventListener('submit',e=>{e.preventDefault();res=new FormData(f);d.close()});
+ d.replaceChildren(f);d.onclose=()=>done(res);d.showModal();
+ const i=f.querySelector('input:not([type=checkbox])');if(i){i.focus();i.select&&i.select()}})}
+const ask=(title,text,ok,cls='main')=>dialog(title,[el('p',{},text)],[{text:'Cancel'},{text:ok,cls,value:true}]);
+async function prompt1(title,label,val=''){const r=await dialog(title,[el('label',{},label,el('input',{name:'v',value:val,required:true}))],[{text:'Cancel'},{text:'OK',cls:'main',submit:true}]);
+ if(!r)return null;const v=r.get('v').trim();if(!v||v==='.'||v==='..'||v.includes('/')){toast('That name cannot be used.');return null}return v}
+
+/* ---- panes ---- */
+class Pane{
+ constructor(kind){this.kind=kind;this.remote=kind==='remote';this.path=this.remote?'':'/share';this.items=[];this.sel=new Set();this.sort='name';this.asc=true;this.limit=1500;this.anchor=null;
+  const b=(ic,t,fn)=>el('button',{type:'button',title:t,'aria-label':t,onclick:fn},icon(ic));
+  this.title=el('b',{},this.remote?'Server':'NAS');
+  this.input=el('input',{'aria-label':this.remote?'Server folder':'NAS folder',spellcheck:'false',autocapitalize:'none'});
+  this.input.addEventListener('keydown',e=>{if(e.key==='Enter')this.go(this.input.value||'/')});
+  this.tools=[b('up','Up one folder',()=>this.go(parent(this.path))),b('ref','Refresh',()=>this.go(this.path)),b('new','New folder',()=>this.mkdir())];
+  this.tb=el('tbody');this.empty=el('div',{class:'empty'});
+  this.all=el('input',{type:'checkbox','aria-label':'Select all',onchange:e=>{this.sel=new Set(e.target.checked?this.items.map(x=>x.name):[]);this.marks()}});
+  const h=(k,t,c)=>el('th',{class:c},el('button',{type:'button',onclick:()=>{this.asc=this.sort===k?!this.asc:true;this.sort=k;this.draw()}},t));
+  this.st=el('span',{class:'st'});
+  this.bx=el('button',{class:'main',type:'button',onclick:()=>this.transfer()},this.remote?'Download to NAS':'Upload to server');
+  this.br=el('button',{type:'button',onclick:()=>this.rename()},'Rename');this.bd=el('button',{type:'button',class:'danger',onclick:()=>this.del()},'Delete');
+  this.list=el('div',{class:'list',tabindex:'0','aria-label':(this.remote?'Server':'NAS')+' files'},el('table',{class:'files'},el('thead',{},el('tr',{},el('th',{class:'ck'},this.all),h('name','Name',''),h('size','Size','sz num'),h('mtime','Modified','dt'))),this.tb),this.empty);
+  this.root=el('section',{class:'pane',id:kind},el('div',{class:'head'},this.title,this.tools[0],this.input,this.tools[1],this.tools[2]),this.list,el('div',{class:'foot'},this.st,this.br,this.bd,this.bx));
+  this.list.addEventListener('keydown',e=>this.key(e));
+  this.root.addEventListener('dragover',e=>{if(drag&&drag!==this){e.preventDefault();this.root.classList.add('over')}});
+  this.root.addEventListener('dragleave',e=>{if(!this.root.contains(e.relatedTarget))this.root.classList.remove('over')});
+  this.root.addEventListener('drop',e=>{this.root.classList.remove('over');if(drag&&drag!==this){e.preventDefault();drag.transfer()}});
+  $('#panes').append(this.root)}
+ get ready(){return this.remote?!!conn:true}
+ async busy(fn){this.root.classList.add('busy');try{return await fn()}catch(e){if(e.status!==401)toast(e.message);return undefined}finally{this.root.classList.remove('busy')}}
+ body(x={}){return this.remote?{conn,...x}:x}
+ async go(p){if(!this.ready)return;const r=await this.busy(()=>api(this.kind+'-list',this.body({path:p})));if(r)this.show(r.path,r.entries);else this.input.value=this.path}
+ show(p,items){if(p!==this.path){this.sel.clear();this.limit=1500;this.list.scrollTop=0}this.path=p;this.items=items||[];mem.set(this.kind,p);
+  const have=new Set(this.items.map(x=>x.name));for(const n of this.sel)if(!have.has(n))this.sel.delete(n);this.draw()}
+ clear(){this.path='';this.items=[];this.sel.clear();this.draw()}
+ draw(){
+  const k=this.sort,s=this.asc?1:-1;
+  this.items.sort((a,b)=>a.dir!==b.dir?(a.dir?-1:1):k==='name'?s*a.name.localeCompare(b.name,undefined,{numeric:true}):s*(a[k]-b[k])||a.name.localeCompare(b.name));
+  this.input.value=this.path;this.input.disabled=!this.ready;for(const t of this.tools)t.disabled=!this.ready;
+  this.tb.replaceChildren(...this.items.slice(0,this.limit).map(x=>{
+   const tr=el('tr',{draggable:'true'},el('td',{class:'ck'},el('input',{type:'checkbox','aria-label':'Select '+x.name})),
+    el('td',{title:x.name},el('div',{class:'name'},icon(x.dir?'dir':'file'),x.dir||x.link?el('button',{type:'button',tabindex:'-1'},x.name):el('span',{},x.name))),
+    el('td',{class:'sz num'},x.dir?'':size(x.size)),el('td',{class:'dt'},when(x.mtime)));
+   tr.x=x;return tr}));
+  if(this.items.length>this.limit)this.tb.append(el('tr',{},el('td',{colspan:'4'},el('button',{class:'plain',type:'button',onclick:()=>{this.limit*=4;this.draw()}},`Show more (${this.items.length-this.limit} hidden)`))));
+  this.empty.textContent=!this.ready?'Not connected. Choose a saved site or fill in the boxes at the top.':this.items.length?'':'This folder is empty.';this.empty.hidden=!!this.items.length;this.marks()}
+ marks(){let n=0,t=0;for(const x of this.items)if(this.sel.has(x.name)){n++;if(!x.dir)t+=Math.max(0,x.size)}
+  for(const tr of this.tb.rows){if(!tr.x)continue;const on=this.sel.has(tr.x.name);tr.classList.toggle('sel',on);tr.cells[0].firstChild.checked=on}
+  this.all.checked=n>0&&n===this.items.length;this.all.indeterminate=n>0&&n<this.items.length;
+  this.st.textContent=n?`${n} selected${t?', '+size(t):''}`:this.ready?`${this.items.length} item${this.items.length===1?'':'s'}`:'';
+  this.bx.disabled=!n||!conn;this.br.disabled=n!==1;this.bd.disabled=!n}
+ click(tr,e){const x=tr.x,box=e.target.type==='checkbox';
+  if(e.target.closest('.name button')&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){this.go(join(this.path,x.name));return}
+  if(e.shiftKey&&this.anchor){const n=this.items.map(i=>i.name),a=n.indexOf(this.anchor),b=n.indexOf(x.name);if(a>=0){this.sel=new Set(n.slice(Math.min(a,b),Math.max(a,b)+1));this.marks();return}}
+  if(box||e.ctrlKey||e.metaKey){this.sel.has(x.name)?this.sel.delete(x.name):this.sel.add(x.name)}else{this.sel=new Set([x.name])}
+  this.anchor=x.name;this.marks()}
+ key(e){if(e.target.tagName==='BUTTON'&&e.key==='Enter')return;
+  if(e.key==='Delete'){this.del()}else if(e.key==='F2'){this.rename()}else if(e.key==='Backspace'){this.go(parent(this.path))}
+  else if(e.key==='a'&&(e.ctrlKey||e.metaKey)){this.sel=new Set(this.items.map(x=>x.name));this.marks()}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){const i=this.items.findIndex(x=>x.name===this.anchor),n=Math.min(this.items.length-1,Math.max(0,i+(e.key==='ArrowDown'?1:-1)));if(!this.items[n])return;this.anchor=this.items[n].name;this.sel=new Set([this.anchor]);this.marks();this.tb.rows[n]?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){const p=this.picked();if(p.length===1&&p[0].dir)this.go(join(this.path,p[0].name));else if(p.length)this.transfer()}
+  else return;e.preventDefault()}
+ picked(){return this.items.filter(x=>this.sel.has(x.name))}
+ async mkdir(){if(!this.ready)return;const n=await prompt1('New folder','Name');if(n)await this.act('mkdir',{path:join(this.path,n)})}
+ async rename(){const p=this.picked();if(p.length!==1)return;const n=await prompt1('Rename','New name',p[0].name);if(n&&n!==p[0].name)await this.act('rename',{path:join(this.path,p[0].name),to:join(this.path,n)})}
+ async del(){const p=this.picked();if(!p.length)return;const what=p.length===1?`“${p[0].name}”${p[0].dir?' and everything in it':''}`:`these ${p.length} items${p.some(x=>x.dir)?', including everything in the folders':''}`;
+  if(await ask('Delete from the '+(this.remote?'server':'NAS')+'?',`This permanently deletes ${what}. It does not go to a recycle bin.`,'Delete','danger'))await this.act('delete',this.remote?{path:this.path,entries:p}:{path:this.path,names:p.map(x=>x.name)})}
+ async act(a,b){await this.busy(()=>api(this.kind+'-'+a,this.body(b)));await this.go(this.path)}
+ async transfer(){const p=this.picked(),o=this.remote?L:R;if(!p.length)return;if(!conn){toast('Connect to a server first.');return}
+  if(this.remote&&o.path===root){toast('Open a shared folder on the NAS side first.');return}
+  const names=new Set(o.items.map(x=>x.name)),hit=p.filter(x=>names.has(x.name));let policy='overwrite';
+  if(hit.length){const sel=el('select',{name:'v'},...[['overwrite','Replace them'],['newer','Replace only if this copy is newer'],['resume','Continue partly transferred files'],['rename','Keep both, number the new ones'],['skip','Leave them alone']].map(([v,t])=>el('option',{value:v},t)));
+   const r=await dialog('Some files already exist',[el('p',{},hit.length===1?`“${hit[0].name}” is already on the ${this.remote?'NAS':'server'}.`:`${hit.length} of these are already on the ${this.remote?'NAS':'server'}.`),el('label',{},'What should happen to files that exist?',sel)],[{text:'Cancel'},{text:'Transfer',cls:'main',submit:true}]);if(!r)return;policy=r.get('v')}
+  const r=await this.busy(()=>api('transfer',{conn,upload:!this.remote,local:L.path,remote:R.path,policy,entries:p}));
+  if(r){this.sel.clear();this.marks();setTab('queued');toast(`Added ${r.added} to the queue.`);poll(true)}}
+}
+let drag=null,conn=null,root='/share',sites=[],L,R;
+function wire(p){
+ p.tb.addEventListener('click',e=>{const tr=e.target.closest('tr');if(tr?.x)p.click(tr,e)});
+ p.tb.addEventListener('dblclick',e=>{const tr=e.target.closest('tr');if(tr?.x&&!e.target.closest('.name button,input')){if(tr.x.dir||tr.x.link)p.go(join(p.path,tr.x.name));else{p.sel=new Set([tr.x.name]);p.transfer()}}});
+ p.tb.addEventListener('dragstart',e=>{const tr=e.target.closest('tr');if(!tr?.x)return;if(!p.sel.has(tr.x.name)){p.sel=new Set([tr.x.name]);p.marks()}drag=p;e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/plain',[...p.sel].join('\n'))});
+ p.tb.addEventListener('dragend',()=>{drag=null});
+ p.list.addEventListener('contextmenu',e=>{const tr=e.target.closest('tr');if(!p.ready)return;e.preventDefault();if(tr?.x&&!p.sel.has(tr.x.name)){p.sel=new Set([tr.x.name]);p.marks()}
+  const n=p.sel.size,m=[];if(tr?.x&&n){if(conn)m.push([p.remote?'Download to NAS':'Upload to server',()=>p.transfer()]);if(n===1){if(tr.x.dir||tr.x.link)m.push(['Open',()=>p.go(join(p.path,tr.x.name))]);m.push(['Rename',()=>p.rename()])}m.push(['Delete',()=>p.del()])}
+  m.push(['New folder',()=>p.mkdir()],['Refresh',()=>p.go(p.path)]);
+  const M=$('#menu');M.replaceChildren(...m.map(([t,f])=>el('button',{type:'button',onclick:()=>{M.hidden=true;f()}},t)));M.hidden=false;
+  M.style.left=Math.min(e.clientX,innerWidth-M.offsetWidth-6)+'px';M.style.top=Math.min(e.clientY,innerHeight-M.offsetHeight-6)+'px'})}
+addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))$('#menu').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#menu').hidden=true});
+
+/* ---- connecting ---- */
+async function connectTo(body,again){
+ const b=$('#bconn');b.disabled=true;R.root.classList.add('busy');
+ try{const r=await api('connect',body);if(conn)api('disconnect',{conn}).catch(()=>{});
+  conn=r.conn;mem.set('conn',conn);mem.set('label',r.label);label(r.label);R.show(r.path,r.entries);setM('remote');document.body.classList.remove('quick');if(r.localDir)L.go(r.localDir);return true}
+ catch(e){if(e.untrusted&&!again){if(await trust(e.untrusted))return connectTo(body)}else if(e.status!==401)toast(e.message);return false}
+ finally{b.disabled=false;R.root.classList.remove('busy');poll(true)}}
+async function trust(u){
+ const ok=await dialog(u.changed?`The ${u.kind} has changed`:`Trust this server?`,[
+  el('p',{class:u.changed?'err':''},u.changed?`${u.host} is showing a different ${u.kind} from the one you approved. That can happen after a server is reinstalled or its certificate is renewed, but it can also mean that someone is intercepting the connection. Check with whoever runs the server first.`:`The ${u.kind} of ${u.host} cannot be verified automatically. Continue only if this fingerprint matches the one from whoever runs the server.`),
+  el('p',{class:'fp'},u.fingerprint),el('p',{},u.detail)],[{text:'Cancel',cls:u.changed?'main':''},{text:'Trust and connect',cls:u.changed?'danger':'main',value:true}]);
+ if(!ok)return false;await api('trust',{key:u.key,fingerprint:u.fingerprint});return true}
+function label(t){R.title.textContent=t||'Server';R.title.title=t||'';$('#bdisc').disabled=!conn}
+$('#quick').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);connectTo({site:{protocol:f.get('protocol'),host:f.get('host'),user:f.get('user'),password:f.get('password'),port:+f.get('port')||0}})});
+$('#bdisc').onclick=async()=>{const c=conn;conn=null;mem.set('conn','');label();R.clear();L.marks();api('disconnect',{conn:c}).catch(()=>{})};
+$('#bquick').onclick=()=>document.body.classList.toggle('quick');
+
+/* ---- saved sites ---- */
+function siteManager(id){
+ const d=$('#dlg');d.className='wide';let cur=sites.find(s=>s.id===id)||sites[0]||null;
+ const render=()=>{
+  const s=cur||{protocol:'auto'},i=(n,l,a={})=>el('label',{},l,el('input',{name:n,value:s[n]||'',...a}));
+  const pr=el('select',{name:'protocol'},...[...$('#quick').elements.protocol.options].map(o=>el('option',{value:o.value,selected:o.value===(s.protocol||'auto')},o.textContent)));
+  const key=el('textarea',{name:'key',rows:'3',placeholder:s.hasKey?'A key is saved. Paste a new one to replace it.':'-----BEGIN OPENSSH PRIVATE KEY-----',spellcheck:'false'});
+  const keyBox=el('label',{},'Private key (optional)',key);const sync=()=>{keyBox.hidden=pr.value!=='sftp'};pr.onchange=sync;sync();
+  const err=el('p',{class:'err',role:'alert',hidden:true});
+  const f=el('form',{method:'dialog'},el('h2',{},'Saved sites'),
+   el('div',{class:'sites'},el('div',{},el('ul',{},...sites.map(x=>el('li',{},el('button',{type:'button','aria-current':cur&&x.id===cur.id?'true':'false',onclick:()=>{cur=x;render()}},x.name)))),el('button',{type:'button',class:'plain',onclick:()=>{cur=null;render()}},'+ New site')),
+    el('div',{class:'f'},el('div',{class:'two'},i('name','Name',{placeholder:'My web host'}),el('label',{},'Protocol',pr)),
+     el('div',{class:'two'},i('host','Server',{required:true,autocapitalize:'none',spellcheck:'false'}),i('port','Port',{inputmode:'numeric',placeholder:'Default'})),
+     el('div',{class:'two'},i('user','User',{autocapitalize:'none',autocomplete:'off'}),el('label',{},'Password',el('input',{name:'password',type:'password',autocomplete:'new-password',placeholder:s.hasPassword?'Saved':''}))),
+     keyBox,el('div',{class:'two'},i('remoteDir','Start folder on server',{placeholder:'Default'}),i('localDir','Start folder on NAS',{placeholder:'/share/Public'})),
+     el('label',{class:'chk'},el('input',{type:'checkbox',name:'legacy',checked:!!s.legacy}),'Allow outdated encryption (old servers only)'),err)),
+   el('div',{class:'btns'},cur?el('button',{type:'button',class:'danger',onclick:async()=>{const x=cur;d.close();if(await ask('Delete this site?',`“${x.name}” and its saved password will be removed.`,'Delete','danger')){sites=(await api('site-delete',{siteId:x.id})).sites}siteManager()}},'Delete'):null,el('span',{class:'gap'}),el('button',{type:'button',onclick:()=>d.close()},'Close'),el('button',{type:'submit',value:'save'},'Save'),el('button',{type:'submit',value:'go',class:'main'},'Save and connect')));
+  f.addEventListener('submit',async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),go=e.submitter?.value==='go';
+   try{const r=await api('site-save',{site:{id:cur?.id||'',name:v.name.trim(),protocol:v.protocol,host:v.host,port:+v.port||0,user:v.user,password:v.password,key:v.protocol==='sftp'?v.key:'',remoteDir:v.remoteDir.trim(),localDir:v.localDir.trim(),legacy:!!v.legacy},clearKey:v.protocol!=='sftp'});
+    sites=r.sites;cur=sites.find(x=>x.id===r.id);if(go){d.close();connectTo({siteId:r.id})}else{render();toast('Site saved.')}}
+   catch(x){err.textContent=x.message;err.hidden=false}});
+  d.replaceChildren(f)};
+ render();d.onclose=null;if(!d.open)d.showModal()}
+$('#bsites').onclick=()=>siteManager();
+$('#bset').onclick=async()=>{
+ const r=await dialog('Settings',[el('label',{},'Transfers at the same time',el('select',{name:'v'},...[1,2,3,4,5].map(n=>el('option',{value:n,selected:n===maxT},String(n))))),el('p',{},`Signed in as ${me}. WebFTP ${ver}.`)],[{text:'Sign out',value:'out'},{text:'Cancel'},{text:'Save',cls:'main',submit:true}]);
+ if(r==='out'){await api('logout');location.reload()}else if(r){try{await api('settings',{max:+r.get('v')});maxT=+r.get('v')}catch(e){toast(e.message)}}};
+
+/* ---- queue and log ---- */
+let tab='queued',q=null,lastLog=0,maxT=2,me='',ver='',timer,doneSeen=-1,polling=false;
+function setTab(t){tab=t;for(const b of document.querySelectorAll('.tabs [data-t]'))b.setAttribute('aria-selected',b.dataset.t===t);drawQueue()}
+document.querySelectorAll('.tabs [data-t]').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
+function setM(m){document.body.dataset.m=m;document.body.classList.toggle('showlog',m==='log');document.querySelectorAll('#mtabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===m))}
+document.querySelectorAll('#mtabs button').forEach(b=>b.onclick=()=>setM(b.dataset.m));
+function drawQueue(){if(!q)return;const c=q.counts,wait=(c.queued||0)+(c.active||0);
+ const n={queued:wait,failed:c.failed||0,done:c.done||0},names={queued:'Queue',failed:'Failed',done:'Finished'};
+ document.querySelectorAll('.tabs [data-t]').forEach(b=>b.textContent=names[b.dataset.t]+(n[b.dataset.t]?` (${n[b.dataset.t]})`:''));
+ $('#mtabs [data-m=queue]').textContent='Queue'+(wait?` (${wait})`:'');
+ $('#speed').textContent=q.speed>1?size(q.speed)+'/s':'';
+ $('#qpause').textContent=q.paused?'Resume':'Pause';$('#qpause').hidden=tab!=='queued';$('#qretry').hidden=tab!=='failed';$('#qretry').disabled=!n.failed;$('#qclear').disabled=!n[tab];
+ const rows=tab==='queued'?[...q.items.active,...q.items.queued]:q.items[tab];
+ $('#qrows').replaceChildren(...rows.map(x=>{const pct=x.size>0?Math.min(100,x.done/x.size*100):0;let st;
+  if(x.status==='active')st=x.dir?'Reading folder':el('div',{},el('progress',{max:'100',value:x.size>0?pct:null}),x.speed>1?`${size(x.speed)}/s`+(x.size>0?`, ${eta((x.size-x.done)/x.speed)} left`:''):'Starting');
+  else if(x.status==='failed')st=el('span',{class:'err',title:x.error},x.error);
+  else if(x.status==='done')st=el('span',{class:'ok'},x.note||'Done');
+  else st=x.error?el('span',{title:x.error},'Trying again: '+x.error):q.paused?'Paused':'Waiting';
+  const from=x.upload?x.local:x.remote,to=x.upload?x.remote:x.local;
+  return el('tr',{title:`${from}\n→ ${to}\n${x.server}`},el('td',{class:'di'},icon(x.upload?'up':'down')),el('td',{},from.split('/').pop(),el('span',{class:'where'},parent(from))),el('td',{class:'sz num'},x.dir?'Folder':size(x.size)),el('td',{class:'st'},st),el('td',{class:'x'},x.status==='done'?'':el('button',{class:'plain',title:'Remove','aria-label':'Remove from queue',onclick:()=>qact('remove',[x.id])},'✕')))}));
+ const more=(tab==='queued'?wait:n[tab])-rows.length;if(more>0)$('#qrows').append(el('tr',{},el('td',{colspan:'5'},`and ${more} more`)));
+ $('#qempty').hidden=rows.length>0;$('#qempty').textContent={queued:q.paused?'The queue is paused and empty.':'Nothing is waiting. Select files above and transfer them.',failed:'No failed transfers.',done:'Nothing has finished yet.'}[tab]}
+const eta=s=>s<60?Math.ceil(s)+' s':s<3600?Math.ceil(s/60)+' min':(s/3600).toFixed(1)+' h';
+async function qact(action,ids=[]){try{await api('queue',{action,ids});poll(true)}catch(e){toast(e.message)}}
+$('#qpause').onclick=()=>qact(q?.paused?'resume':'pause');$('#qretry').onclick=()=>qact('retry');
+$('#qclear').onclick=async()=>{if(tab==='queued'&&!await ask('Clear the queue?','Transfers that are running or waiting will be cancelled.','Clear','danger'))return;qact('clear-'+tab)};
+async function poll(now){clearTimeout(timer);if(polling){if(now)timer=setTimeout(()=>poll(true),150);return}polling=true;let wait=4000;
+ try{const r=await api('state',{after:lastLog});q=r.queue;drawQueue();
+  const lg=$('#log'),end=lg.scrollHeight-lg.scrollTop-lg.clientHeight<30;
+  for(const x of r.log){lastLog=x.n;const k=x.s.startsWith('Error')?'e':x.s.startsWith('Warning')?'w':x.s.startsWith('Command')?'c':'';lg.append(el('div',{class:k},`${x.t}  ${x.s}`))}
+  while(lg.childElementCount>500)lg.firstChild.remove();if(end&&r.log.length)lg.scrollTop=lg.scrollHeight;
+  const busy=(q.counts.active||0)+(q.paused?0:q.counts.queued||0);if(busy)wait=1000;
+  const seen=busy;if(doneSeen>0&&seen===0){L.go(L.path);if(conn)R.go(R.path)}doneSeen=seen}
+ catch(e){if(e.status===401){polling=false;return}}
+ polling=false;timer=setTimeout(poll,document.hidden?Math.max(wait,4000):wait)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden)poll(true)});
+
+/* ---- signing in ---- */
+let method='qts';
+function showLogin(app){clearTimeout(timer);if($('#dlg').open)$('#dlg').close();$('#app').hidden=true;$('#login').hidden=false;$('#lswitch').hidden=!app}
+$('#lswitch').onclick=()=>{method=method==='qts'?'app':'qts';$('#luser').hidden=method==='app';$('#lcode').hidden=true;$('#lhint').textContent=method==='app'?'Sign in with the app password you set over SSH.':'Sign in with your NAS administrator account.';$('#lswitch').textContent=method==='app'?'Use a NAS account instead':'Use the app password instead'};
+$('#login form').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,b=f.querySelector('.main'),er=$('#lerr');b.disabled=true;er.hidden=true;
+ try{const r=await api('login',{method,user:f.elements.user.value,password:f.elements.password.value,code:f.elements.code.value.trim()});
+  if(r.needCode){$('#lcode').hidden=false;f.elements.code.focus()}else{f.reset();$('#lcode').hidden=true;await start()}}
+ catch(x){er.textContent=x.message;er.hidden=false}finally{b.disabled=false}});
+async function start(){
+ const r=await api('init');sites=r.sites;maxT=r.maxTransfers;me=r.user;ver=r.version;root=r.localRoot;
+ $('#login').hidden=true;$('#app').hidden=false;
+ if(!L){L=new Pane('local');R=new Pane('remote');wire(L);wire(R);$('#bquick').hidden=!matchMedia('(max-width:760px)').matches;setM('local')}
+ conn=null;label();R.clear();await L.go(mem.get('local')||root);if(!L.items.length&&L.path!==root)await L.go(root);
+ const c=mem.get('conn');if(c){conn=c;try{const x=await api('remote-list',{conn:c,path:mem.get('remote')||'/'});R.show(x.path,x.entries);label(mem.get('label'))}catch{conn=null;mem.set('conn','');label();R.clear()}}
+ L.marks();poll(true)}
+(async()=>{try{await start()}catch(e){if(e.status!==401){showLogin(false);$('#lerr').textContent=e.message;$('#lerr').hidden=false;return}
+ try{const s=await api('sso');if(s.user)await start()}catch{}}})();
+</script>
+</body>
+</html>

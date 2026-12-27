@@ -1,0 +1,35 @@
+# WebFTP for QNAP
+
+A two-pane FTP, FTPS and SFTP client that runs on an Intel or AMD based QNAP NAS.
+It is a new program, not FileZilla code.
+
+## Install
+1. App Center > Install Manually (icon at the top right) > choose `WebFTP_1.0.0.qpkg`.
+2. Open WebFTP from the QTS main menu, or go to `http://NAS-ADDRESS:8490` (HTTPS: `8491`).
+3. Sign in with a QTS administrator account.
+
+If QTS sign-in does not work, set a separate app password over SSH:
+
+    /etc/init.d/WebFTP.sh set-password
+
+Log file: `webftp.log` in the folder shown by
+`/sbin/getcfg WebFTP Install_Path -f /etc/config/qpkg.conf`
+
+## Good to know
+- Passive mode only; there is no active mode.
+- The app runs with full rights to all shared folders, so only administrators can sign in.
+  Do not forward ports 8490 or 8491 to the internet.
+- Site passwords are encrypted in `data/sites.enc`. The key is beside it in `data/secret.key`,
+  so protect copies of that folder. Removing the app deletes both.
+- Queued transfers of saved sites survive a restart. Quick connections do not.
+
+## Build
+Needs Go 1.26 or later and QNAP's QDK (https://github.com/qnap-dev/QDK).
+
+    CGO_ENABLED=0 GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.0.0" -o qpkg/shared/webftp-x86_64 .
+    CGO_ENABLED=0 GOARCH=386   go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.0.0" -o qpkg/shared/webftp-x86 .
+    cd qpkg && qbuild
+
+`qpkg/qdk-fixes.patch` holds two small QDK fixes used for the supplied package: exact unpacking
+of the data archive, and explicit paths for sourced files. `vendor/github.com/jlaffaye/ftp/parse.go`
+has one marked change so that links reported by ProFTPD are recognised.

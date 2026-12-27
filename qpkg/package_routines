@@ -1,0 +1,7 @@
+# The NAS needs an Intel or AMD processor.
+pkg_check_requirement(){
+	case "$(/bin/uname -m)" in
+		x86_64|i?86) ;;
+		*) err_log "WebFTP needs an Intel or AMD based NAS." ;;
+	esac
+}

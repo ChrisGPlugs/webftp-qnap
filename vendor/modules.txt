@@ -1,0 +1,40 @@
+# github.com/jlaffaye/ftp v0.0.0 => ../dep/jlaffaye_ftp
+## explicit; go 1.20
+github.com/jlaffaye/ftp
+# github.com/kr/fs v0.1.0 => ../dep/kr_fs
+## explicit
+github.com/kr/fs
+# github.com/pkg/sftp v0.0.0 => ../dep/pkg_sftp
+## explicit; go 1.25.0
+github.com/pkg/sftp
+github.com/pkg/sftp/internal/encoding/ssh/filexfer
+github.com/pkg/sftp/internal/encoding/ssh/filexfer/openssh
+# golang.org/x/crypto v0.54.0 => ../dep/golang_crypto
+## explicit; go 1.26.0
+golang.org/x/crypto/blowfish
+golang.org/x/crypto/chacha20
+golang.org/x/crypto/cryptobyte
+golang.org/x/crypto/cryptobyte/asn1
+golang.org/x/crypto/curve25519
+golang.org/x/crypto/internal/alias
+golang.org/x/crypto/internal/poly1305
+golang.org/x/crypto/ssh
+golang.org/x/crypto/ssh/internal/bcrypt_pbkdf
+# golang.org/x/crypto/x509roots/fallback v0.0.0 => ../dep/golang_crypto/x509roots/fallback
+## explicit; go 1.26.0
+golang.org/x/crypto/x509roots/fallback
+golang.org/x/crypto/x509roots/fallback/bundle
+# golang.org/x/sys v0.51.0 => ../dep/golang_sys
+## explicit; go 1.26.0
+golang.org/x/sys/cpu
+golang.org/x/sys/unix
+golang.org/x/sys/windows
+# github.com/jlaffaye/ftp => ../dep/jlaffaye_ftp
+# github.com/pkg/sftp => ../dep/pkg_sftp
+# github.com/kr/fs => ../dep/kr_fs
+# golang.org/x/crypto => ../dep/golang_crypto
+# golang.org/x/crypto/x509roots/fallback => ../dep/golang_crypto/x509roots/fallback
+# golang.org/x/sys => ../dep/golang_sys
+# golang.org/x/term => ../dep/golang_term
+# golang.org/x/net => ../dep/golang_net
+# golang.org/x/text => ../dep/golang_text
