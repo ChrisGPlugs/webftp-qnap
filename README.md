@@ -7,10 +7,35 @@ It is a new program, not FileZilla code.
 AMD models, but nobody has checked. ARM models are not supported.
 
 ## Install
-1. App Center > Install Manually (icon at the top right) > choose `WebFTP_1.2.0.qpkg`
-   from the [Releases page](https://github.com/ChrisGPlugs/webftp-qnap/releases).
-2. Open WebFTP from the QTS main menu, or go to `http://NAS-ADDRESS:8490` (HTTPS: `8491`).
-3. Sign in with a QTS administrator account.
+1. Download `WebFTP_1.2.0.qpkg` from the [Releases page](https://github.com/ChrisGPlugs/webftp-qnap/releases).
+2. In App Center, choose **Install Manually** and pick the file. It is not signed by QNAP, so expect a warning.
+
+To update, install over the old version. Removing the app first deletes its saved sites.
+
+## Open WebFTP
+You need a QTS administrator account. There are two ways in.
+
+**From the QTS desktop**
+1. Sign in to QTS as an administrator.
+2. Open the main menu and choose **WebFTP**. It opens in a window on the desktop.
+3. It normally signs you in by itself. If it asks, use your QTS user name and password.
+
+**Straight from a web browser**
+1. Use the address you use for QTS, with WebFTP's port and nothing after it:
+   - HTTPS: `https://YOUR-NAS-IP:8491/` (recommended, as it protects your password)
+   - HTTP: `http://YOUR-NAS-IP:8490/`
+2. Over HTTPS the browser may warn about the certificate, because the NAS uses its own. If you are
+   sure it is your NAS, choose **Advanced** and continue.
+3. Sign in with your QTS user name and password. If you are already signed in to QTS in that
+   browser, WebFTP opens straight away.
+
+Port 8491 only works with `https://` and port 8490 only with `http://`. Do not add `/cgi-bin/`.
+
+## Connect to a server
+1. Choose the protocol at the top, then fill in the server, user and password. Leave the port
+   empty for the usual one. On a phone, tap **Quick connect** first.
+2. Press **Connect**, or **Save** to test the connection and keep it under **Sites**.
+3. Select files on either side, then press **Upload to server** or **Download to NAS**.
 
 If QTS sign-in does not work, set a separate app password over SSH:
 
