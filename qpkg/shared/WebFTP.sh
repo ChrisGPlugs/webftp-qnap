@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 CONF=/etc/config/qpkg.conf
 QPKG_NAME=WebFTP
 QPKG_ROOT=`/sbin/getcfg $QPKG_NAME Install_Path -f $CONF`

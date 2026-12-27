@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // WebFTP: a two-pane FTP, FTPS and SFTP client that runs on a QNAP NAS.
 package main
 
