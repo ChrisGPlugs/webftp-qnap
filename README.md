@@ -4,7 +4,7 @@ A two-pane FTP, FTPS and SFTP client that runs on an Intel or AMD based QNAP NAS
 It is a new program, not FileZilla code.
 
 ## Install
-1. App Center > Install Manually (icon at the top right) > choose `WebFTP_1.1.0.qpkg`.
+1. App Center > Install Manually (icon at the top right) > choose `WebFTP_1.2.0.qpkg`.
 2. Open WebFTP from the QTS main menu, or go to `http://NAS-ADDRESS:8490` (HTTPS: `8491`).
 3. Sign in with a QTS administrator account.
 
@@ -19,6 +19,11 @@ Log file: `webftp.log` in the folder shown by
 Fill in the boxes at the top and press Save. WebFTP connects first and offers to save the site
 only if that works. If you are already connected, Save keeps the connection you are using.
 
+## Layout
+Drag the bars between the log, the file lists and the transfers, or the lines beside the Size and
+Modified headings. Double-click one to put it back, or use Settings > Reset layout for all of them.
+Drag the log up out of sight to hide it. Each browser remembers its own layout.
+
 ## Good to know
 - Passive mode only; there is no active mode.
 - The app runs with full rights to all shared folders, so only administrators can sign in.
@@ -30,8 +35,8 @@ only if that works. If you are already connected, Save keeps the connection you 
 ## Build
 Needs Go 1.26 or later and QNAP's QDK (https://github.com/qnap-dev/QDK).
 
-    CGO_ENABLED=0 GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.1.0" -o qpkg/shared/webftp-x86_64 .
-    CGO_ENABLED=0 GOARCH=386   go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.1.0" -o qpkg/shared/webftp-x86 .
+    CGO_ENABLED=0 GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.2.0" -o qpkg/shared/webftp-x86_64 .
+    CGO_ENABLED=0 GOARCH=386   go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.2.0" -o qpkg/shared/webftp-x86 .
     cd qpkg && qbuild
 
 `qpkg/qdk-fixes.patch` holds two small QDK fixes used for the supplied package: exact unpacking

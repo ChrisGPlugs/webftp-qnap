@@ -23,13 +23,23 @@ input,select,textarea{background:var(--panel);border:1px solid var(--line);borde
 input[type=checkbox]{accent-color:var(--accent);margin:0;width:15px;height:15px;vertical-align:middle}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 svg.i{width:16px;height:16px;flex:none}
-#app{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px;padding:6px}
+#app{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto var(--log,62px) 8px minmax(0,1fr) 8px var(--queue,158px);padding:6px}
+#quick{margin-bottom:6px}
 .bar{display:flex;gap:6px;align-items:center}
 .bar .host{flex:2 1 120px}.bar .user,.bar .pass{flex:1 1 90px}.bar .port{width:58px}
 .gap{flex:1}
-#log{height:62px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font:11.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
+#log{min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font:11.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
 #log .e{color:var(--bad)}#log .w{color:var(--warn)}#log .c{color:var(--accent)}
-#panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-height:0}
+#panes{display:grid;grid-template-columns:minmax(0,var(--left,1fr)) 8px minmax(0,var(--right,1fr));min-height:0}
+.split{position:relative;touch-action:none;cursor:row-resize;border-radius:4px}
+.split.v{cursor:col-resize}
+.split::after{content:"";position:absolute;left:50%;top:50%;width:36px;height:2px;margin:-1px 0 0 -18px;border-radius:2px;background:var(--soft);opacity:.45}
+.split.v::after{width:2px;height:36px;margin:-18px 0 0 -1px}
+.split:hover::after,.split:focus-visible::after,.split.on::after{background:var(--accent);opacity:1}
+.grip{position:absolute;left:-4px;top:0;bottom:0;width:9px;cursor:col-resize;touch-action:none}
+.grip::after{content:"";position:absolute;left:4px;top:5px;bottom:5px;width:1px;background:var(--line)}
+.grip:hover::after,.grip.on::after,.grip:focus-visible::after{background:var(--accent);width:2px}
+body.sizing{user-select:none;-webkit-user-select:none}
 .pane,#queue{background:var(--panel);border:1px solid var(--line);border-radius:5px;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
 .pane.over{outline:2px dashed var(--accent);outline-offset:-4px}
 .head{display:flex;gap:5px;align-items:center;padding:5px;background:var(--head);border-bottom:1px solid var(--line)}
@@ -44,7 +54,7 @@ td{padding:2px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;hei
 .files tr{cursor:default}
 .files tbody tr:hover{background:var(--hover)}
 .files tbody tr.sel{background:var(--sel)}
-.files .ck{width:30px;padding-left:9px}.files .sz{width:82px}.files .dt{width:126px}
+.files .ck{width:30px;padding-left:9px}.files .sz{width:var(--csz,82px)}.files .dt{width:var(--cdt,126px)}
 .name{display:flex;gap:6px;align-items:center;min-width:0}
 .name span,.name button{overflow:hidden;text-overflow:ellipsis}
 .name button{border:0;background:none;padding:0;text-align:left;color:inherit;border-radius:2px}
@@ -52,7 +62,6 @@ td{padding:2px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;hei
 .empty{padding:26px 18px;color:var(--soft);text-align:center}
 .foot{display:flex;gap:5px;align-items:center;padding:5px;border-top:1px solid var(--line);background:var(--head)}
 .foot .st{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-#queue{height:158px}
 .tabs button{border-color:transparent;background:none}
 .tabs button[aria-selected=true]{background:var(--panel);border-color:var(--line);font-weight:600}
 #queue .st{width:34%}#queue .sz{width:84px}#queue .x{width:40px}#queue .di{width:30px}
@@ -88,7 +97,8 @@ dialog label.chk{display:flex;gap:7px;align-items:center;color:var(--ink)}
 .busy .list{opacity:.5}
 @media(max-width:760px){
  body{font-size:14px}
- #app{grid-template-rows:auto auto minmax(0,1fr)}
+ #app{grid-template-rows:auto auto minmax(0,1fr);row-gap:6px}
+ #quick{margin:0}.split,.grip{display:none}
  #log{display:none}
  body.showlog #log{display:block;height:auto;grid-row:3}
  #quick{flex-wrap:wrap}
@@ -97,7 +107,7 @@ dialog label.chk{display:flex;gap:7px;align-items:center;color:var(--ink)}
  #mtabs{display:flex;gap:4px}#mtabs button{flex:1;padding:8px 4px}
  #mtabs button[aria-selected=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
  #panes{grid-template-columns:minmax(0,1fr)}
- #queue .sz{display:none}
+ #queue .sz{display:none}.files .sz{width:82px}
  .pane,#queue{display:none}
  body[data-m=local] #local,body[data-m=remote] #remote{display:flex}
  body[data-m=queue] #panes,body[data-m=log] #panes{display:none}
@@ -148,7 +158,9 @@ dialog label.chk{display:flex;gap:7px;align-items:center;color:var(--ink)}
  </form>
  <div id="mtabs" role="tablist"><button role="tab" data-m="local">NAS</button><button role="tab" data-m="remote">Server</button><button role="tab" data-m="queue">Queue</button><button role="tab" data-m="log">Log</button></div>
  <div id="log" role="log" aria-label="Message log" tabindex="0"></div>
+ <div class="split" id="splog" role="separator" aria-orientation="horizontal" aria-label="Resize the log" tabindex="0"></div>
  <div id="panes"></div>
+ <div class="split" id="spqueue" role="separator" aria-orientation="horizontal" aria-label="Resize the transfer list" tabindex="0"></div>
  <section id="queue" aria-label="Transfers">
   <div class="head tabs">
    <button data-t="queued" aria-selected="true">Queue</button><button data-t="failed" aria-selected="false">Failed</button><button data-t="done" aria-selected="false">Finished</button>
@@ -194,6 +206,44 @@ const ask=(title,text,ok,cls='main')=>dialog(title,[el('p',{},text)],[{text:'Can
 async function prompt1(title,label,val=''){const r=await dialog(title,[el('label',{},label,el('input',{name:'v',value:val,required:true}))],[{text:'Cancel'},{text:'OK',cls:'main',submit:true}]);
  if(!r)return null;const v=r.get('v').trim();if(!v||v==='.'||v==='..'||v.includes('/')){toast('That name cannot be used.');return null}return v}
 
+/* ---- adjustable layout, remembered in this browser ---- */
+const LAYOUT={log:62,queue:158,split:.5,local:{csz:82,cdt:126},remote:{csz:82,cdt:126}};
+const freshLayout=()=>JSON.parse(JSON.stringify(LAYOUT));
+let lay=freshLayout();
+try{const v=JSON.parse(localStorage.getItem('webftp-layout'))||{},n=(x,d)=>Number.isFinite(x)&&x>=0?x:d;
+ lay={log:n(v.log,62),queue:n(v.queue,158),split:n(v.split,.5)};for(const k of['local','remote'])lay[k]={csz:n(v[k]?.csz,82),cdt:n(v[k]?.cdt,126)}}catch{lay=freshLayout()}
+const clamp=(x,a,b)=>Math.min(Math.max(x,a),Math.max(a,b));
+function saveLayout(){try{localStorage.setItem('webftp-layout',JSON.stringify(lay))}catch{}}
+// Fits the wanted sizes into the window. The wanted sizes stay as they are, so a small window does not lose them.
+function applyLayout(){
+ const app=$('#app'),room=app.clientHeight-12-$('#quick').offsetHeight-6-16-150; // 150 px is kept for the file lists
+ const queue=clamp(lay.queue,37,room),log=lay.log<24?0:clamp(lay.log,24,room-queue);
+ app.style.setProperty('--queue',queue+'px');app.style.setProperty('--log',(log<24?0:log)+'px');$('#log').style.visibility=log<24?'hidden':'';
+ const w=$('#panes').clientWidth,s=clamp(lay.split,Math.min(.5,280/w),1-Math.min(.5,280/w));
+ $('#panes').style.setProperty('--left',s+'fr');$('#panes').style.setProperty('--right',(1-s)+'fr');
+ for(const k of['local','remote']){const p=$('#'+k);if(!p)continue;const all=p.clientWidth-30-110,dt=clamp(lay[k].cdt,40,all-50),sz=clamp(lay[k].csz,50,all-dt);p.style.setProperty('--cdt',dt+'px');p.style.setProperty('--csz',sz+'px')}
+ return{log,queue,split:s,w}}
+function resetLayout(){lay=freshLayout();try{localStorage.removeItem('webftp-layout')}catch{}applyLayout()}
+// sizer makes e draggable. read gives the size on screen, write takes the new one, dir says which way grows it.
+function sizer(e,vertical,read,write,dir,reset){
+ let from=0,base=0;const at=v=>vertical?v.clientX:v.clientY;
+ e.addEventListener('pointerdown',v=>{if(v.button)return;v.preventDefault();v.stopPropagation();e.setPointerCapture(v.pointerId);from=at(v);base=read();e.classList.add('on');document.body.classList.add('sizing')});
+ e.addEventListener('pointermove',v=>{if(!e.classList.contains('on'))return;write(base+dir*(at(v)-from));applyLayout()});
+ const end=()=>{if(!e.classList.contains('on'))return;e.classList.remove('on');document.body.classList.remove('sizing');saveLayout()};
+ e.addEventListener('pointerup',end);e.addEventListener('pointercancel',end);
+ e.addEventListener('dblclick',v=>{v.stopPropagation();reset();applyLayout();saveLayout()});
+ e.addEventListener('keydown',v=>{const k=vertical?{ArrowLeft:-1,ArrowRight:1}[v.key]:{ArrowUp:-1,ArrowDown:1}[v.key];if(k){v.preventDefault();v.stopPropagation();write(read()+dir*k*(v.shiftKey?50:12));applyLayout();saveLayout()}})}
+function grip(th,kind,col){
+ const g=el('div',{class:'grip',role:'separator','aria-orientation':'vertical','aria-label':col==='csz'?'Resize the Size column':'Resize the Modified column',title:'Drag to resize'});th.append(g);
+ sizer(g,true,()=>parseFloat($('#'+kind).style.getPropertyValue('--'+col)),v=>{lay[kind][col]=Math.max(0,v)},-1,()=>{lay[kind][col]=LAYOUT[kind][col]});return th}
+function startLayout(){
+ const px=n=>parseFloat($('#app').style.getPropertyValue('--'+n))||0,tip='Drag to resize. Double-click to put back.';
+ for(const i of['#splog','#spqueue','#sppanes'])$(i).title=tip;
+ sizer($('#splog'),false,()=>px('log'),v=>{lay.log=Math.max(0,v)},1,()=>{lay.log=LAYOUT.log});
+ sizer($('#spqueue'),false,()=>px('queue'),v=>{lay.queue=Math.max(0,v)},-1,()=>{lay.queue=LAYOUT.queue});
+ sizer($('#sppanes'),true,()=>$('#local').offsetWidth,v=>{lay.split=clamp(v/($('#panes').clientWidth-8),0,1)},1,()=>{lay.split=LAYOUT.split});
+ addEventListener('resize',applyLayout);applyLayout()}
+
 /* ---- panes ---- */
 class Pane{
  constructor(kind){this.kind=kind;this.remote=kind==='remote';this.path=this.remote?'':'/share';this.items=[];this.sel=new Set();this.sort='name';this.asc=true;this.limit=1500;this.anchor=null;
@@ -208,7 +258,7 @@ class Pane{
   this.st=el('span',{class:'st'});
   this.bx=el('button',{class:'main',type:'button',onclick:()=>this.transfer()},this.remote?'Download to NAS':'Upload to server');
   this.br=el('button',{type:'button',onclick:()=>this.rename()},'Rename');this.bd=el('button',{type:'button',class:'danger',onclick:()=>this.del()},'Delete');
-  this.list=el('div',{class:'list',tabindex:'0','aria-label':(this.remote?'Server':'NAS')+' files'},el('table',{class:'files'},el('thead',{},el('tr',{},el('th',{class:'ck'},this.all),h('name','Name',''),h('size','Size','sz num'),h('mtime','Modified','dt'))),this.tb),this.empty);
+  this.list=el('div',{class:'list',tabindex:'0','aria-label':(this.remote?'Server':'NAS')+' files'},el('table',{class:'files'},el('thead',{},el('tr',{},el('th',{class:'ck'},this.all),h('name','Name',''),grip(h('size','Size','sz num'),kind,'csz'),grip(h('mtime','Modified','dt'),kind,'cdt'))),this.tb),this.empty);
   this.root=el('section',{class:'pane',id:kind},el('div',{class:'head'},this.title,this.tools[0],this.input,this.tools[1],this.tools[2]),this.list,el('div',{class:'foot'},this.st,this.br,this.bd,this.bx));
   this.list.addEventListener('keydown',e=>this.key(e));
   this.root.addEventListener('dragover',e=>{if(drag&&drag!==this){e.preventDefault();this.root.classList.add('over')}});
@@ -333,8 +383,8 @@ function siteManager(id){
  render();d.onclose=null;if(!d.open)d.showModal()}
 $('#bsites').onclick=()=>siteManager();
 $('#bset').onclick=async()=>{
- const r=await dialog('Settings',[el('label',{},'Transfers at the same time',el('select',{name:'v'},...[1,2,3,4,5].map(n=>el('option',{value:n,selected:n===maxT},String(n))))),el('p',{},`Signed in as ${me}. WebFTP ${ver}.`)],[{text:'Sign out',value:'out'},{text:'Cancel'},{text:'Save',cls:'main',submit:true}]);
- if(r==='out'){await api('logout');location.reload()}else if(r){try{await api('settings',{max:+r.get('v')});maxT=+r.get('v')}catch(e){toast(e.message)}}};
+ const r=await dialog('Settings',[el('label',{},'Transfers at the same time',el('select',{name:'v'},...[1,2,3,4,5].map(n=>el('option',{value:n,selected:n===maxT},String(n))))),el('p',{},`Signed in as ${me}. WebFTP ${ver}.`)],[{text:'Sign out',value:'out'},...(matchMedia('(max-width:760px)').matches?[]:[{text:'Reset layout',value:'layout'}]),{text:'Cancel'},{text:'Save',cls:'main',submit:true}]);
+ if(r==='out'){await api('logout');location.reload()}else if(r==='layout'){resetLayout();toast('Layout reset.')}else if(r){try{await api('settings',{max:+r.get('v')});maxT=+r.get('v')}catch(e){toast(e.message)}}};
 
 /* ---- queue and log ---- */
 let tab='queued',q=null,lastLog=0,maxT=2,me='',ver='',timer,doneSeen=-1,polling=false;
@@ -384,7 +434,7 @@ $('#login form').addEventListener('submit',async e=>{e.preventDefault();const f=
 async function start(){
  const r=await api('init');sites=r.sites;maxT=r.maxTransfers;me=r.user;ver=r.version;root=r.localRoot;
  $('#login').hidden=true;$('#app').hidden=false;
- if(!L){L=new Pane('local');R=new Pane('remote');wire(L);wire(R);$('#bquick').hidden=!matchMedia('(max-width:760px)').matches;setM('local')}
+ if(!L){L=new Pane('local');$('#panes').append(el('div',{class:'split v',id:'sppanes',role:'separator','aria-orientation':'vertical','aria-label':'Resize the NAS and server panels',tabindex:'0'}));R=new Pane('remote');wire(L);wire(R);startLayout();$('#bquick').hidden=!matchMedia('(max-width:760px)').matches;setM('local')}
  conn=null;label();R.clear();await L.go(mem.get('local')||root);if(!L.items.length&&L.path!==root)await L.go(root);
  const c=mem.get('conn');if(c){conn=c;try{const x=await api('remote-list',{conn:c,path:mem.get('remote')||'/'});R.show(x.path,x.entries);label(mem.get('label'));quick=JSON.parse(mem.get('quick')||'null')}catch{conn=null;mem.set('conn','');label();R.clear()}}
  L.marks();poll(true)}
