@@ -140,6 +140,7 @@ dialog label.chk{display:flex;gap:7px;align-items:center;color:var(--ink)}
   <input name="password" class="pass q" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password">
   <input name="port" class="port q" placeholder="Port" aria-label="Port" inputmode="numeric">
   <button class="q" id="bconn">Connect</button>
+  <button type="button" class="q" id="bsave" title="Test this connection and, if it works, add it to Saved sites">Save</button>
   <button type="button" id="bdisc" disabled>Disconnect</button>
   <span class="gap"></span>
   <button type="button" id="bset">Settings</button>
@@ -277,19 +278,33 @@ addEventListener('keydown',e=>{if(e.key==='Escape')$('#menu').hidden=true});
 
 /* ---- connecting ---- */
 async function connectTo(body,again){
- const b=$('#bconn');b.disabled=true;R.root.classList.add('busy');
+ const b=$('#bconn'),bs=$('#bsave');b.disabled=bs.disabled=true;R.root.classList.add('busy');
  try{const r=await api('connect',body);if(conn)api('disconnect',{conn}).catch(()=>{});
-  conn=r.conn;mem.set('conn',conn);mem.set('label',r.label);label(r.label);R.show(r.path,r.entries);setM('remote');document.body.classList.remove('quick');if(r.localDir)L.go(r.localDir);return true}
+  conn=r.conn;mem.set('conn',conn);mem.set('label',r.label);setQuick(body.siteId?null:{site:r.site,form:body.form||''});label(r.label);R.show(r.path,r.entries);setM('remote');document.body.classList.remove('quick');if(r.localDir)L.go(r.localDir);return true}
  catch(e){if(e.untrusted&&!again){if(await trust(e.untrusted))return connectTo(body)}else if(e.status!==401)toast(e.message);return false}
- finally{b.disabled=false;R.root.classList.remove('busy');poll(true)}}
+ finally{b.disabled=bs.disabled=false;R.root.classList.remove('busy');poll(true)}}
 async function trust(u){
  const ok=await dialog(u.changed?`The ${u.kind} has changed`:`Trust this server?`,[
   el('p',{class:u.changed?'err':''},u.changed?`${u.host} is showing a different ${u.kind} from the one you approved. That can happen after a server is reinstalled or its certificate is renewed, but it can also mean that someone is intercepting the connection. Check with whoever runs the server first.`:`The ${u.kind} of ${u.host} cannot be verified automatically. Continue only if this fingerprint matches the one from whoever runs the server.`),
   el('p',{class:'fp'},u.fingerprint),el('p',{},u.detail)],[{text:'Cancel',cls:u.changed?'main':''},{text:'Trust and connect',cls:u.changed?'danger':'main',value:true}]);
  if(!ok)return false;await api('trust',{key:u.key,fingerprint:u.fingerprint});return true}
 function label(t){R.title.textContent=t||'Server';R.title.title=t||'';$('#bdisc').disabled=!conn}
-$('#quick').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);connectTo({site:{protocol:f.get('protocol'),host:f.get('host'),user:f.get('user'),password:f.get('password'),port:+f.get('port')||0}})});
-$('#bdisc').onclick=async()=>{const c=conn;conn=null;mem.set('conn','');label();R.clear();L.marks();api('disconnect',{conn:c}).catch(()=>{})};
+// quick describes the live connection while it is not a saved site; form is what was typed to make it.
+let quick=null;
+function setQuick(v){quick=v;mem.set('quick',v?JSON.stringify({site:v.site}):'')}
+function quickForm(){const f=new FormData($('#quick'));return{protocol:f.get('protocol'),host:f.get('host').trim(),user:f.get('user').trim(),password:f.get('password'),port:+f.get('port')||0}}
+function quickConnect(){const site=quickForm();return connectTo({site,form:JSON.stringify(site)})}
+$('#quick').addEventListener('submit',e=>{e.preventDefault();quickConnect()});
+$('#bsave').onclick=async()=>{
+ const f=quickForm(),live=conn&&quick&&(!f.host||quick.form===JSON.stringify(f));
+ if(!live){
+  if(!f.host){toast(conn?'This site is already saved.':'Fill in the server details first.');return}
+  if(!await quickConnect())return}
+ const s=quick.site,old=sites.find(x=>x.protocol===s.protocol&&x.host===s.host&&x.port===s.port&&x.user===s.user);
+ const r=await dialog(old?'Update this saved site?':'Connection works. Save this site?',[el('p',{},old?`“${old.name}” already uses this server and user. Saving updates its password.`:`Connected to ${s.user}@${s.host}. It will appear under Sites, with its password.`),el('label',{},'Name',el('input',{name:'v',value:old?old.name:s.host,required:true}))],[{text:'Not now'},{text:old?'Update':'Save',cls:'main',submit:true}]);
+ if(!r)return;
+ try{const x=await api('site-save-conn',{conn,siteId:old?.id||'',site:{name:r.get('v')}});sites=x.sites;setQuick(null);$('#quick').reset();toast('Saved. You can open it from Sites.')}catch(e){if(e.status!==401)toast(e.message)}};
+$('#bdisc').onclick=async()=>{const c=conn;conn=null;setQuick(null);mem.set('conn','');label();R.clear();L.marks();api('disconnect',{conn:c}).catch(()=>{})};
 $('#bquick').onclick=()=>document.body.classList.toggle('quick');
 
 /* ---- saved sites ---- */
@@ -370,7 +385,7 @@ async function start(){
  $('#login').hidden=true;$('#app').hidden=false;
  if(!L){L=new Pane('local');R=new Pane('remote');wire(L);wire(R);$('#bquick').hidden=!matchMedia('(max-width:760px)').matches;setM('local')}
  conn=null;label();R.clear();await L.go(mem.get('local')||root);if(!L.items.length&&L.path!==root)await L.go(root);
- const c=mem.get('conn');if(c){conn=c;try{const x=await api('remote-list',{conn:c,path:mem.get('remote')||'/'});R.show(x.path,x.entries);label(mem.get('label'))}catch{conn=null;mem.set('conn','');label();R.clear()}}
+ const c=mem.get('conn');if(c){conn=c;try{const x=await api('remote-list',{conn:c,path:mem.get('remote')||'/'});R.show(x.path,x.entries);label(mem.get('label'));quick=JSON.parse(mem.get('quick')||'null')}catch{conn=null;mem.set('conn','');label();R.clear()}}
  L.marks();poll(true)}
 (async()=>{try{await start()}catch(e){if(e.status!==401){showLogin(false);$('#lerr').textContent=e.message;$('#lerr').hidden=false;return}
  try{const s=await api('sso');if(s.user)await start()}catch{}}})();

@@ -355,7 +355,7 @@ func (a *App) call(name string, q request, user string) (any, error) {
 		a.conns[id] = b
 		a.mu.Unlock()
 		a.log.printf("Status: Connected to %s", s.label())
-		return obj{"conn": id, "path": dir, "entries": es, "label": s.label(), "localDir": s.LocalDir}, nil
+		return obj{"conn": id, "path": dir, "entries": es, "label": s.label(), "localDir": s.LocalDir, "site": s.public()}, nil
 	case "disconnect":
 		a.mu.Lock()
 		b := a.conns[q.Conn]
@@ -463,6 +463,9 @@ func (a *App) call(name string, q request, user string) (any, error) {
 		default:
 			return nil, errors.New("unknown choice for existing files")
 		}
+		b.mu.Lock()
+		server, siteID := b.server, b.siteID
+		b.mu.Unlock()
 		remote := cleanRemote(q.Remote)
 		if !q.Upload {
 			if _, err := a.fs.writable(filepath.Join(q.Local, "x")); err != nil {
@@ -474,7 +477,7 @@ func (a *App) call(name string, q request, user string) (any, error) {
 			if !safeName(e.Name) {
 				return nil, fmt.Errorf("this name cannot be transferred: %q", e.Name)
 			}
-			it := &Item{Upload: q.Upload, Dir: e.Dir, Link: e.Link, SiteID: b.siteID, server: b.server, Policy: q.Policy,
+			it := &Item{Upload: q.Upload, Dir: e.Dir, Link: e.Link, SiteID: siteID, server: server, Policy: q.Policy,
 				Local: filepath.Join(q.Local, e.Name), Remote: path.Join(remote, e.Name), Size: e.Size, Mtime: e.Mtime}
 			if e.Link && !e.Dir {
 				it.Size = -1
@@ -492,6 +495,8 @@ func (a *App) call(name string, q request, user string) (any, error) {
 	case "site-save":
 		s, err := a.store.putSite(q.Site, q.ClearKey)
 		return obj{"id": s.ID, "sites": a.store.sites()}, err
+	case "site-save-conn":
+		return a.saveConn(q)
 	case "site-delete":
 		err := a.store.deleteSite(q.SiteID)
 		return obj{"sites": a.store.sites()}, err
@@ -499,6 +504,43 @@ func (a *App) call(name string, q request, user string) (any, error) {
 		return nil, a.store.setMaxTransfers(q.Max)
 	}
 	return nil, errors.New("unknown request")
+}
+
+// saveConn turns a working quick connection into a saved site. The password
+// comes from the live connection, so what is saved is what was tested.
+// With SiteID it updates that site and keeps its other settings.
+func (a *App) saveConn(q request) (any, error) {
+	b, err := a.conn(q.Conn)
+	if err != nil {
+		return nil, err
+	}
+	// Prove that the connection still works before saving it.
+	if err := a.do(b, true, func(c Remote) error { return c.Ping() }); err != nil {
+		return nil, err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.siteID != "" {
+		return nil, errors.New("this site is already saved")
+	}
+	s := b.server
+	s.ID, s.Name = q.SiteID, strings.TrimSpace(q.Site.Name)
+	if s.ID != "" {
+		old, ok := a.store.site(s.ID)
+		if !ok {
+			return nil, errors.New("that site no longer exists")
+		}
+		if old.Protocol != s.Protocol || old.Host != s.Host || old.Port != s.Port || old.User != s.User {
+			return nil, errors.New("that saved site is for a different server or user")
+		}
+		s.RemoteDir, s.LocalDir, s.Legacy = old.RemoteDir, old.LocalDir, old.Legacy
+	}
+	if s, err = a.store.putSite(s, false); err != nil {
+		return nil, err
+	}
+	b.server, b.siteID = s, s.ID
+	a.log.printf("Status: Saved %s as %q", s.label(), s.Name)
+	return obj{"id": s.ID, "sites": a.store.sites()}, nil
 }
 
 // ---- start-up ----
