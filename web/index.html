@@ -13,8 +13,9 @@
 html,body{height:100%;margin:0}
 body{font:13px/1.4 system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
 button,input,select,textarea{font:inherit;color:inherit}
-button{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;white-space:nowrap}
-button:hover:not(:disabled){border-color:var(--accent)}
+button,a.btn{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+a.btn{color:inherit;text-decoration:none}
+button:hover:not(:disabled),a.btn:hover{border-color:var(--accent)}
 button:disabled{opacity:.45;cursor:default}
 button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 button.danger{color:var(--bad)}
@@ -113,7 +114,7 @@ dialog label.chk{display:flex;gap:7px;align-items:center;color:var(--ink)}
  body[data-m=queue] #panes,body[data-m=log] #panes{display:none}
  body[data-m=queue] #queue{display:flex;height:auto}
  .files .dt{display:none}td{height:38px}
- button{padding:7px 10px}input,select{padding:7px}
+ button,a.btn{padding:7px 10px}input,select{padding:7px}
  .foot{flex-wrap:wrap}.foot .st{flex-basis:100%}
  .tabs{flex-wrap:wrap}
  .sites,.two{grid-template-columns:1fr}.sites ul{max-height:130px}
@@ -154,6 +155,7 @@ dialog label.chk{display:flex;gap:7px;align-items:center;color:var(--ink)}
   <button type="button" class="q" id="bsave" title="Test this connection and, if it works, add it to Saved sites">Save</button>
   <button type="button" id="bdisc" disabled>Disconnect</button>
   <span class="gap"></span>
+  <a class="btn" id="btab" href="/" target="_blank" rel="noopener" title="Open WebFTP outside the QTS window, at its own address" hidden>Open in new tab</a>
   <button type="button" id="bset">Settings</button>
  </form>
  <div id="mtabs" role="tablist"><button role="tab" data-m="local">NAS</button><button role="tab" data-m="remote">Server</button><button role="tab" data-m="queue">Queue</button><button role="tab" data-m="log">Log</button></div>
@@ -382,6 +384,7 @@ function siteManager(id){
   d.replaceChildren(f)};
  render();d.onclose=null;if(!d.open)d.showModal()}
 $('#bsites').onclick=()=>siteManager();
+$('#btab').hidden=self===top; // only useful inside the QTS window
 $('#bset').onclick=async()=>{
  const r=await dialog('Settings',[el('label',{},'Transfers at the same time',el('select',{name:'v'},...[1,2,3,4,5].map(n=>el('option',{value:n,selected:n===maxT},String(n))))),el('p',{},`Signed in as ${me}. WebFTP ${ver}.`)],[{text:'Sign out',value:'out'},...(matchMedia('(max-width:760px)').matches?[]:[{text:'Reset layout',value:'layout'}]),{text:'Cancel'},{text:'Save',cls:'main',submit:true}]);
  if(r==='out'){await api('logout');location.reload()}else if(r==='layout'){resetLayout();toast('Layout reset.')}else if(r){try{await api('settings',{max:+r.get('v')});maxT=+r.get('v')}catch(e){toast(e.message)}}};

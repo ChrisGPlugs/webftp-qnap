@@ -21,6 +21,8 @@ You need a QTS administrator account. There are two ways in.
 3. It normally signs you in by itself. If it asks, use your QTS user name and password.
 
 **Straight from a web browser**
+
+From the QTS window, press **Open in new tab** (version 1.3.0 or later) and bookmark the page that opens. Or type the address:
 1. Use the address you use for QTS, with WebFTP's port and nothing after it:
    - HTTPS: `https://YOUR-NAS-IP:8491/` (recommended, as it protects your password)
    - HTTP: `http://YOUR-NAS-IP:8490/`
