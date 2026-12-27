@@ -3,8 +3,12 @@
 A two-pane FTP, FTPS and SFTP client that runs on an Intel or AMD based QNAP NAS.
 It is a new program, not FileZilla code.
 
+**Tested on one NAS only:** a QNAP TS-569 Pro running QTS 4.3.4 (4.3.4.2814). It may work on other Intel or
+AMD models, but nobody has checked. ARM models are not supported.
+
 ## Install
-1. App Center > Install Manually (icon at the top right) > choose `WebFTP_1.2.0.qpkg`.
+1. App Center > Install Manually (icon at the top right) > choose `WebFTP_1.2.0.qpkg`
+   from the [Releases page](https://github.com/ChrisGPlugs/webftp-qnap/releases).
 2. Open WebFTP from the QTS main menu, or go to `http://NAS-ADDRESS:8490` (HTTPS: `8491`).
 3. Sign in with a QTS administrator account.
 
