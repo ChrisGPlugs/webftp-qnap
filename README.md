@@ -7,7 +7,7 @@ It is a new program, not FileZilla code.
 AMD models, but nobody has checked. ARM models are not supported.
 
 ## Install
-1. Download `WebFTP_1.2.0.qpkg` from the [Releases page](https://github.com/ChrisGPlugs/webftp-qnap/releases).
+1. Download `WebFTP_1.3.0.qpkg` from the [Releases page](https://github.com/ChrisGPlugs/webftp-qnap/releases).
 2. In App Center, choose **Install Manually** and pick the file. It is not signed by QNAP, so expect a warning.
 
 To update, install over the old version. Removing the app first deletes its saved sites.
@@ -66,8 +66,8 @@ Drag the log up out of sight to hide it. Each browser remembers its own layout.
 ## Build
 Needs Go 1.26 or later and QNAP's QDK (https://github.com/qnap-dev/QDK).
 
-    CGO_ENABLED=0 GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.2.0" -o qpkg/shared/webftp-x86_64 .
-    CGO_ENABLED=0 GOARCH=386   go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.2.0" -o qpkg/shared/webftp-x86 .
+    CGO_ENABLED=0 GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.3.0" -o qpkg/shared/webftp-x86_64 .
+    CGO_ENABLED=0 GOARCH=386   go build -mod=vendor -trimpath -ldflags="-s -w -X main.version=1.3.0" -o qpkg/shared/webftp-x86 .
     cd qpkg && qbuild
 
 `qpkg/qdk-fixes.patch` holds two small QDK fixes used for the supplied package: exact unpacking
